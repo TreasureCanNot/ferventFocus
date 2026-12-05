@@ -169,7 +169,7 @@
         button.disabled = false;
         return;
       }
-      const path = "beer-" + numRes.data + "." + ext;
+      const path = "beer-(" + numRes.data + ")." + ext;
       const upload = await db.storage.from("photos").upload(path, photo);
 
       if (upload.error) {

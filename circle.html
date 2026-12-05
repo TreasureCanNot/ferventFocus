@@ -1,0 +1,242 @@
+<style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--font-sans);background:#fff;color:var(--color-text-primary)}
+    .wrap{padding:1.5rem 1rem;max-width:700px;margin:0 auto}
+    h2{font-size:18px;font-weight:500;margin-bottom:1.25rem;color:var(--color-text-primary)}
+    .controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:1.25rem}
+    .ctrl-group{display:flex;flex-direction:column;gap:6px}
+    label{font-size:13px;color:var(--color-text-secondary)}
+    input[type=range]{width:100%;accent-color:#7c3aed}
+    input[type=number]{width:100%;padding:6px 10px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);font-size:14px;background:var(--color-background-primary);color:var(--color-text-primary)}
+    input[type=number]:focus{outline:none;border-color:#999}
+    .vals{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:1.25rem}
+    .val-card{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:.75rem 1rem;display:flex;flex-direction:column;justify-content:space-between}
+    .val-card .lbl{font-size:12px;font-weight:500;margin-bottom:4px}
+    .val-card .num{font-size:18px;font-weight:500;line-height:1.2}
+    .sin-color{color:#2563eb} /* Blue */
+    .cos-color{color:#dc2626} /* Red */
+    .tan-color{color:#7c3aed}
+    .angle-display{font-size:13px;color:var(--color-text-secondary);margin-bottom:1rem;text-align:center}
+    canvas{display:block;margin:0 auto;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md)}
+    .range-row{display:flex;align-items:center;gap:10px}
+    .range-row input[type=range]{flex:1}
+    .range-val{font-size:13px;font-weight:500;min-width:56px;text-align:right;color:var(--color-text-primary)}
+    </style>
+    
+    <div class="wrap">
+      <h2>Unit circle explorer</h2>
+    
+      <div class="controls">
+        <div class="ctrl-group">
+          <label>Angle in π radians (slider, steps of 1/12)</label>
+          <div class="range-row">
+            <input type="range" id="slider" min="-24" max="24" value="0" step="1">
+            <span class="range-val" id="slider-label">0π</span>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="ctrl-group">
+            <label>Radians (× π)</label>
+            <input type="number" id="rad-input" value="0" step="0.08333" placeholder="e.g. 0.5">
+          </div>
+          <div class="ctrl-group">
+            <label>Degrees</label>
+            <input type="number" id="deg-input" value="0" step="1" placeholder="e.g. 90">
+          </div>
+        </div>
+      </div>
+    
+      <div class="angle-display" id="angle-display">θ = 0 rad = 0°</div>
+    
+      <div class="vals">
+        <div class="val-card">
+          <div class="lbl sin-color">sin(θ)</div>
+          <div class="num sin-color" id="sin-val">0.0000</div>
+        </div>
+        <div class="val-card">
+          <div class="lbl cos-color">cos(θ)</div>
+          <div class="num cos-color" id="cos-val">1.0000</div>
+        </div>
+        <div class="val-card">
+          <div class="lbl tan-color">tan(θ)</div>
+          <div class="num tan-color" id="tan-val">0.0000</div>
+        </div>
+      </div>
+    
+      <canvas id="circle" width="480" height="480"></canvas>
+    </div>
+    
+    <script>
+    const canvas = document.getElementById('circle');
+    const ctx = canvas.getContext('2d');
+    const CX = 240, CY = 240, R = 180;
+    
+    let currentAngle = 0;
+    
+    // Reference lookups for the 1st quadrant special values (from 0 to pi/2 in 1/12 intervals)
+    const EXACT_VALS = [
+      { sin: "0",           cos: "1",           tan: "0" },          // 0°
+      { sin: "(√6 - √2)/4", cos: "(√6 + √2)/4", tan: "2 - √3" },     // 15°
+      { sin: "1/2",         cos: "√3/2",        tan: "√3/3" },       // 30°
+      { sin: "√2/2",        cos: "√2/2",        tan: "1" },          // 45°
+      { sin: "√3/2",        cos: "1/2",         tan: "√3" },         // 60°
+      { sin: "(√6 + √2)/4", cos: "(√6 - √2)/4", tan: "2 + √3" },     // 75°
+      { sin: "1",           cos: "0",           tan: "undefined" }   // 90°
+    ];
+    
+    function fmtRad(v){
+      if(v===0)return'0π';
+      const n=Math.round(v*12);
+      const g=gcd(Math.abs(n),12);
+      const num=n/g, den=12/g;
+      if(den===1)return (num === 1 ? '' : num === -1 ? '-' : num)+'π';
+      return num+'/'+den+'π';
+    }
+    function gcd(a,b){return b===0?a:gcd(b,a%b)}
+    
+    function draw(angle){
+      const W=canvas.width, H=canvas.height;
+      ctx.clearRect(0,0,W,H);
+    
+      ctx.strokeStyle='#e5e7eb';ctx.lineWidth=1;
+      for(let i=-2;i<=2;i++){
+        ctx.beginPath();ctx.moveTo(CX+i*R/2,20);ctx.lineTo(CX+i*R/2,H-20);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(20,CY+i*R/2);ctx.lineTo(W-20,CY+i*R/2);ctx.stroke();
+      }
+    
+      ctx.strokeStyle='#9ca3af';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.moveTo(20,CY);ctx.lineTo(W-20,CY);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(CX,20);ctx.lineTo(CX,H-20);ctx.stroke();
+    
+      ctx.strokeStyle='#374151';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(CX,CY,R,0,2*Math.PI);ctx.stroke();
+    
+      const px=CX+R*Math.cos(angle), py=CY-R*Math.sin(angle);
+      const sx=CX, sy=CY-R*Math.sin(angle);
+    
+      // Cosine Line - Red
+      ctx.strokeStyle='#dc2626';ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.moveTo(CX,CY);ctx.lineTo(px,CY);ctx.stroke();
+      ctx.fillStyle='#dc2626';
+      ctx.fillRect(px-3,CY-3,6,6);
+    
+      // Sine Line - Blue
+      ctx.strokeStyle='#2563eb';ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.moveTo(CX,CY);ctx.lineTo(sx,sy);ctx.stroke();
+      ctx.fillStyle='#2563eb';
+      ctx.beginPath();ctx.arc(sx,sy,4,0,2*Math.PI);ctx.fill();
+    
+      ctx.strokeStyle='#374151';ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(CX,CY);ctx.lineTo(px,py);ctx.stroke();
+    
+      ctx.fillStyle='#374151';
+      ctx.beginPath();ctx.arc(px,py,5,0,2*Math.PI);ctx.fill();
+      ctx.fillStyle='#fff';
+      ctx.beginPath();ctx.arc(px,py,3,0,2*Math.PI);ctx.fill();
+    
+      ctx.strokeStyle='#f59e0b';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(CX,CY,28,0,-angle,angle<0);ctx.stroke();
+    
+      ctx.fillStyle='#374151';ctx.font='13px sans-serif';ctx.textAlign='center';
+      ctx.fillText('1',CX+10,CY-R-8);
+      ctx.fillText('-1',CX+10,CY+R+16);
+      ctx.textAlign='left';
+      ctx.fillText('1',CX+R+6,CY+4);
+      ctx.textAlign='right';
+      ctx.fillText('-1',CX-R-4,CY+4);
+    
+      // Cosine text label - Red
+      ctx.fillStyle='#dc2626';ctx.font='bold 12px sans-serif';ctx.textAlign='center';
+      const cosLabelX=px+(CX-px)/2, cosLabelY=CY+14;
+      ctx.fillText('cos',cosLabelX,cosLabelY);
+    
+      // Sine text label - Blue
+      ctx.fillStyle='#2563eb';ctx.font='bold 12px sans-serif';ctx.textAlign='right';
+      ctx.fillText('sin',CX-6,(CY+py)/2+4);
+    }
+    
+    function update(radians, source){
+      currentAngle=radians;
+      const sinV=Math.sin(radians);
+      const cosV=Math.cos(radians);
+      const tanV=Math.tan(radians);
+      const deg=radians*180/Math.PI;
+    
+      // Determine if we are resting on a special 1/12 pi step interval
+      const stepFloat = radians / (Math.PI / 12);
+      const closestStep = Math.round(stepFloat);
+      const isSpecial = Math.abs(stepFloat - closestStep) < 1e-4;
+    
+      if (isSpecial) {
+        const norm = ((closestStep % 24) + 24) % 24;
+        let ref, sinSign = 1, cosSign = 1;
+        
+        // Map quadrant symmetries to the reference table
+        if (norm <= 6) {
+          ref = norm;
+        } else if (norm <= 12) {
+          ref = 12 - norm;
+          cosSign = -1;
+        } else if (norm <= 18) {
+          ref = norm - 12;
+          sinSign = -1;
+          cosSign = -1;
+        } else {
+          ref = 24 - norm;
+          sinSign = -1;
+        }
+        
+        const tanSign = sinSign * cosSign;
+        
+        const applySign = (str, sign) => {
+          if (str === "0" || str === "undefined") return str;
+          return sign === -1 ? "-" + str : str;
+        };
+    
+        const sinStr = applySign(EXACT_VALS[ref].sin, sinSign);
+        const cosStr = applySign(EXACT_VALS[ref].cos, cosSign);
+        const tanStr = applySign(EXACT_VALS[ref].tan, tanSign);
+    
+        const subStyle = `style="font-size:12px; font-weight:normal; margin-top:3px; opacity:0.6;"`;
+    
+        document.getElementById('sin-val').innerHTML = `${sinStr} <div ${subStyle}>${sinV.toFixed(4)}</div>`;
+        document.getElementById('cos-val').innerHTML = `${cosStr} <div ${subStyle}>${cosV.toFixed(4)}</div>`;
+        document.getElementById('tan-val').innerHTML = `${tanStr} <div ${subStyle}>${tanStr === 'undefined' ? '' : tanV.toFixed(4)}</div>`;
+      } else {
+        // Fallback display if custom manual angles are entered
+        document.getElementById('sin-val').innerHTML = sinV.toFixed(4);
+        document.getElementById('cos-val').innerHTML = cosV.toFixed(4);
+        document.getElementById('tan-val').innerHTML = Math.abs(cosV) < 1e-10 ? 'undefined' : tanV.toFixed(4);
+      }
+    
+      const piMultiple=radians/Math.PI;
+      document.getElementById('angle-display').textContent=
+        'θ = '+radians.toFixed(4)+' rad = '+fmtRad(piMultiple)+' = '+deg.toFixed(2)+'°';
+    
+      const steps=Math.round(radians/Math.PI*12);
+      if(source!=='slider') document.getElementById('slider').value=steps;
+      document.getElementById('slider-label').textContent=fmtRad(steps/12);
+      if(source!=='rad') document.getElementById('rad-input').value=(piMultiple).toFixed(5);
+      if(source!=='deg') document.getElementById('deg-input').value=deg.toFixed(2);
+    
+      draw(radians);
+    }
+    
+    document.getElementById('slider').addEventListener('input',function(){
+      const steps=parseInt(this.value);
+      document.getElementById('slider-label').textContent=fmtRad(steps/12);
+      update(steps/12*Math.PI,'slider');
+    });
+    
+    document.getElementById('rad-input').addEventListener('input',function(){
+      const v=parseFloat(this.value);
+      if(!isNaN(v)) update(v*Math.PI,'rad');
+    });
+    
+    document.getElementById('deg-input').addEventListener('input',function(){
+      const v=parseFloat(this.value);
+      if(!isNaN(v)) update(v*Math.PI/180,'deg');
+    });
+    
+    update(0,'init');
+    </script>
